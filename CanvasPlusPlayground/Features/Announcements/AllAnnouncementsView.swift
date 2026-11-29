@@ -29,6 +29,7 @@ struct AllAnnouncementsView: View {
         .navigationTitle("All Announcements")
         .navigationDestination(item: $selectedAnnouncement) { courseAnnouncement in
             CourseAnnouncementDetailView(announcement: courseAnnouncement.announcement)
+                .swipeEntrance()
         }
         .statusToolbarItem("Announcements", isVisible: isLoadingAnnouncements)
         .task {

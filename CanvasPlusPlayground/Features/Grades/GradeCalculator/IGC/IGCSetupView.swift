@@ -23,11 +23,13 @@ struct IGCSetupView: View {
                 screen: IGCOnboardingScreen.first,
                 path: $path,
                 dismiss: dismiss)
+                .swipeEntrance(pushed: false)
                 .toolbar {
                     Button(role: .close) { dismiss() }
                 }
                 .navigationDestination(for: IGCOnboardingScreen.self) { screen in
                     IGCOnboardingView(screen: screen, path: $path, dismiss: dismiss)
+                        .swipeEntrance()
                 }
         }
         .onAppear {

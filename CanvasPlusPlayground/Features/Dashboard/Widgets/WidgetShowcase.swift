@@ -22,9 +22,11 @@ struct WidgetShowcase: View {
             }
             .padding()
         }
+        .swipeEntrance(pushed: false)
         .navigationTitle("Widget Showcase")
         .navigationDestination(for: WidgetStore.WidgetTypeInfo.self) { widgetType in
             WidgetDetailView(widgetType: widgetType, dismiss: dismiss)
+                .swipeEntrance()
         }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

@@ -113,7 +113,10 @@ private struct SidebarQuickLinks: View {
 
     private func tile(_ link: (title: String, systemImage: String, tint: Color, destination: NavigationModel.Destination)) -> some View {
         Button {
-            navigationModel.selectedTab = .dashboard
+            // A jump, not a sidebar move: skip the tab slide so the push below is the only motion.
+            withTransaction(\.disablesAnimations, true) {
+                navigationModel.selectedTab = .dashboard
+            }
             guard navigationModel.breadcrumbs != [link.destination] else { return }
             navigationModel.popToRoot()
             // Push after the pop lands: swapping the top page in one update leaves NavigationStack blank.
