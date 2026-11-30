@@ -21,9 +21,10 @@ class TodayDataSource: ListWidgetDataSource {
     var dueSoonItems: [ListWidgetData] { items(in: .dueSoon) }
     var calendarEventItems: [ListWidgetData] { items(in: .calendarEvents) }
 
-    /// `true` once every section has finished loading and none of them has anything to show.
+    /// `true` once every section has loaded successfully and none of them has anything to show.
+    /// A failed section isn't empty: it shows its error row and Retry, which this must not cover.
     var isEmpty: Bool {
-        todoState != .loading && calendarEventState != .loading && todayItems.isEmpty
+        todoState == .loaded && calendarEventState == .loaded && todayItems.isEmpty
     }
 
     init(
