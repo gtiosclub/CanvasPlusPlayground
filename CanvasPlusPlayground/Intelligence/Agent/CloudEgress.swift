@@ -12,22 +12,29 @@ import Foundation
 /// way to reach the network, so these rules can't be skipped by a feature.
 struct CloudEgress: Sendable {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, URLResponse)
+    /// Told about every request that reached Gemini: prompt and output tokens from its reply.
+    typealias UsageRecorder = @Sendable (_ promptTokens: Int, _ outputTokens: Int) async -> Void
 
     let settings: CloudSettings
     /// Built fresh for each request, so names from rosters synced since the last request are covered.
     let makeRedactor: @Sendable () async -> EgressRedactor
     let transport: Transport
+    let recordUsage: UsageRecorder
     /// How long one model gets before the next is tried.
     var requestTimeout: TimeInterval = 25
 
     init(
         settings: CloudSettings = .shared,
         makeRedactor: @escaping @Sendable () async -> EgressRedactor = { await EgressRedactor.fromCachedRosters() },
-        transport: @escaping Transport = { try await URLSession.shared.data(for: $0) }
+        transport: @escaping Transport = { try await URLSession.shared.data(for: $0) },
+        recordUsage: @escaping UsageRecorder = { prompt, output in
+            await CloudUsageMeter.shared.record(promptTokens: prompt, outputTokens: output)
+        }
     ) {
         self.settings = settings
         self.makeRedactor = makeRedactor
         self.transport = transport
+        self.recordUsage = recordUsage
     }
 
     /// Checks the settings, redacts `request`, sends it and decodes the reply.
@@ -61,6 +68,9 @@ struct CloudEgress: Sendable {
                 let (responseData, response) = try await transport(urlRequest)
                 data = responseData
                 status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                // Every request Gemini answered counts, including a busy reply before the fallback.
+                let usage = (try? JSONDecoder().decode(GeminiAPI.Response.self, from: responseData))?.usageMetadata
+                await recordUsage(usage?.promptTokenCount ?? 0, usage?.candidatesTokenCount ?? 0)
             } catch let error as URLError where error.code == .timedOut && !isLast {
                 continue
             } catch let error as URLError where error.code == .timedOut {

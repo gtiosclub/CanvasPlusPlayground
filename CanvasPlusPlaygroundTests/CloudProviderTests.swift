@@ -94,7 +94,8 @@ private func egress(_ settings: CloudSettings, _ fake: FakeGemini, names: [Strin
     CloudEgress(
         settings: settings,
         makeRedactor: { EgressRedactor(names: names) },
-        transport: { try await fake.send($0) }
+        transport: { try await fake.send($0) },
+        recordUsage: { _, _ in }
     )
 }
 
@@ -315,20 +316,53 @@ struct CloudRoutingTests {
         #expect(router.provider(allowing: [.cloud]).tier == .none)
     }
 
-    @Test func sumsCloudModelCallsFromTheLedger() {
-        guard #available(iOS 26.0, macOS 26.0, *) else { return }
-        func call(_ tier: AgentTier, _ prompt: Int, _ output: Int) -> LedgerEntry {
-            LedgerEntry(
-                id: UUID(), runID: UUID(), sequence: 0, timestamp: .now,
-                kind: .modelCall(tier: "\(tier)", provider: "P", promptTokens: prompt, outputTokens: output, toolCalls: [], error: nil),
-                duration: nil, usage: nil
-            )
-        }
+    @Test @MainActor func meterCountsRequestsAndTokensPerMonth() {
+        let defaults = UserDefaults(suiteName: "cloud-usage-\(UUID())")!
+        var date = Date(timeIntervalSince1970: 1_790_000_000)
+        let meter = CloudUsageMeter(defaults: defaults, calendar: Calendar(identifier: .gregorian), now: { date })
 
-        let usage = CloudUsage(entries: [call(.cloud, 1_000_000, 0), call(.onDevice, 500, 500), call(.cloud, 0, 1_000_000)])
-        #expect(usage.calls == 2)
-        #expect(usage.promptTokens == 1_000_000)
-        #expect(abs(usage.estimatedCost - (CloudUsage.inputPricePerMillion + CloudUsage.outputPricePerMillion)) < 1e-9)
+        meter.record(promptTokens: 1_000_000, outputTokens: 0)
+        meter.record(promptTokens: 0, outputTokens: 1_000_000)
+        #expect(meter.thisMonth.calls == 2)
+        #expect(meter.thisMonth.promptTokens == 1_000_000)
+        #expect(abs(meter.thisMonth.estimatedCost - (CloudUsage.inputPricePerMillion + CloudUsage.outputPricePerMillion)) < 1e-9)
+
+        // Survives a relaunch.
+        let reopened = CloudUsageMeter(defaults: defaults, calendar: Calendar(identifier: .gregorian), now: { date })
+        #expect(reopened.thisMonth.calls == 2)
+
+        // A new month starts from zero.
+        date = date.addingTimeInterval(40 * 86_400)
+        meter.refresh()
+        #expect(meter.thisMonth.calls == 0)
+        meter.record(promptTokens: 10, outputTokens: 5)
+        #expect(meter.thisMonth == CloudUsage(calls: 1, promptTokens: 10, outputTokens: 5))
+    }
+
+    @Test func egressReportsEveryRequestGeminiAnswered() async throws {
+        actor Recorded { var calls: [(Int, Int)] = []; func add(_ p: Int, _ o: Int) { calls.append((p, o)) } }
+        let recorded = Recorded()
+        var reply = GeminiAPI.Response(candidates: [.init(content: .init(role: "model", parts: [.init(text: "ok")]), finishReason: "STOP")])
+        reply.usageMetadata = .init(promptTokenCount: 120, candidatesTokenCount: 30, totalTokenCount: 150)
+        let fake = FakeGemini([
+            (503, #"{"error":{"code":503,"message":"high demand"}}"#),
+            (200, String(decoding: try JSONEncoder().encode(reply), as: UTF8.self)),
+        ])
+        let settings = makeSettings()
+        settings.model = "gemini-flash-latest"
+        let egress = CloudEgress(
+            settings: settings,
+            makeRedactor: { EgressRedactor(names: []) },
+            transport: { try await fake.send($0) },
+            recordUsage: { prompt, output in await recorded.add(prompt, output) }
+        )
+
+        _ = try await egress.generateContent(.init(contents: [.user("hi")]), courseIDs: [])
+
+        let calls = await recorded.calls
+        #expect(calls.count == 2) // The busy reply and the fallback model's answer.
+        #expect(calls.last?.0 == 120)
+        #expect(calls.last?.1 == 30)
     }
 }
 

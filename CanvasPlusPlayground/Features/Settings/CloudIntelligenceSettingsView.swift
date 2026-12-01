@@ -18,7 +18,8 @@ struct CloudIntelligenceSettingsView: View {
     @State private var keyDraft = ""
     @State private var optedIn: Set<String>
     @State private var showConsent = false
-    @State private var usage = CloudUsage()
+    @State private var meter = CloudUsageMeter.shared
+    private var usage: CloudUsage { meter.thisMonth }
 
     init(settings: CloudSettings = .shared) {
         self.settings = settings
@@ -192,7 +193,7 @@ struct CloudIntelligenceSettingsView: View {
                 )
             }
         } footer: {
-            Text("Estimated from the agent's run log at Gemini Flash list prices, so it's a rough guide. Your Google account shows the exact amount.")
+            Text("Counted on this device as each request is sent, with the token counts Gemini reports. Cost is estimated at Gemini Flash list prices; your Google account shows the exact amount.")
         }
     }
 
@@ -224,7 +225,7 @@ struct CloudIntelligenceSettingsView: View {
         isEnabled = settings.isEnabled
         hasKey = settings.hasAPIKey
         optedIn = settings.optedInCourseIDs
-        usage = CloudUsage.thisMonth()
+        meter.refresh()
     }
 }
 
@@ -328,46 +329,6 @@ private struct IntelligenceGlow: ViewModifier {
             .allowsHitTesting(false)
             .animation(.smooth(duration: 0.6), value: isActive)
         }
-    }
-}
-
-/// Cloud model calls summed from the execution ledger.
-@available(iOS 26.0, macOS 26.0, *)
-struct CloudUsage: Equatable {
-    /// Approximate Gemini Flash list prices in USD per million tokens. A rough guide only.
-    static let inputPricePerMillion = 0.30
-    static let outputPricePerMillion = 2.50
-
-    var calls = 0
-    var promptTokens = 0
-    var outputTokens = 0
-
-    var estimatedCost: Double {
-        Double(promptTokens) / 1_000_000 * Self.inputPricePerMillion
-            + Double(outputTokens) / 1_000_000 * Self.outputPricePerMillion
-    }
-
-    init(calls: Int = 0, promptTokens: Int = 0, outputTokens: Int = 0) {
-        self.calls = calls
-        self.promptTokens = promptTokens
-        self.outputTokens = outputTokens
-    }
-
-    /// Sums the successful and failed cloud `modelCall` entries in `entries`.
-    init(entries: [LedgerEntry]) {
-        for entry in entries {
-            guard case let .modelCall(tier, _, promptTokens, outputTokens, _, _) = entry.kind,
-                  tier == "\(AgentTier.cloud)" else { continue }
-            calls += 1
-            self.promptTokens += promptTokens
-            self.outputTokens += outputTokens
-        }
-    }
-
-    @MainActor
-    static func thisMonth(store: AgentRunStore = .shared, calendar: Calendar = .current) -> CloudUsage {
-        let start = calendar.dateInterval(of: .month, for: .now)?.start ?? .now
-        return CloudUsage(entries: (try? store.ledgerEntries(since: start)) ?? [])
     }
 }
 
