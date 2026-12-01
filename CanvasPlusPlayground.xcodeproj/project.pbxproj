@@ -33,6 +33,7 @@
 		7195721CA7C1BE86C333B98D /* CloudIntelligenceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04838F2A4A4E2E053D1915A5 /* CloudIntelligenceSettingsView.swift */; };
 		9516EB6BC97296F0A7998630 /* GeminiProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 834CE556C172C28D99DD657F /* GeminiProvider.swift */; };
 		0BA3F0B349E9F1FEC102EDF1 /* CloudEgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F327267A2BFE94FCB3BCB94 /* CloudEgress.swift */; };
+		BC1C7B4D8D4D3C1E2E2FDF61 /* CloudUsageMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5163B2B49EC41142BA3F5885 /* CloudUsageMeter.swift */; };
 		A7956BDDA7F11F9ED44C93BF /* GeminiAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5E196D1A16E18D056B3CBFC /* GeminiAPI.swift */; };
 		6EB9B72D90A1ABACD1AC7FD8 /* EgressRedactor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BD43F604ECBE5018383370B /* EgressRedactor.swift */; };
 		FE867C3AB63648747ED710BB /* CloudSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D5E377FFB47D2D0A6A68695 /* CloudSettings.swift */; };
@@ -470,6 +471,7 @@
 		04838F2A4A4E2E053D1915A5 /* CloudIntelligenceSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudIntelligenceSettingsView.swift; sourceTree = "<group>"; };
 		834CE556C172C28D99DD657F /* GeminiProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiProvider.swift; sourceTree = "<group>"; };
 		4F327267A2BFE94FCB3BCB94 /* CloudEgress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudEgress.swift; sourceTree = "<group>"; };
+		5163B2B49EC41142BA3F5885 /* CloudUsageMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudUsageMeter.swift; sourceTree = "<group>"; };
 		B5E196D1A16E18D056B3CBFC /* GeminiAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiAPI.swift; sourceTree = "<group>"; };
 		8BD43F604ECBE5018383370B /* EgressRedactor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EgressRedactor.swift; sourceTree = "<group>"; };
 		4D5E377FFB47D2D0A6A68695 /* CloudSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudSettings.swift; sourceTree = "<group>"; };
@@ -1923,6 +1925,7 @@
 			children = (
 				834CE556C172C28D99DD657F /* GeminiProvider.swift */,
 				4F327267A2BFE94FCB3BCB94 /* CloudEgress.swift */,
+				5163B2B49EC41142BA3F5885 /* CloudUsageMeter.swift */,
 				B5E196D1A16E18D056B3CBFC /* GeminiAPI.swift */,
 				8BD43F604ECBE5018383370B /* EgressRedactor.swift */,
 				4D5E377FFB47D2D0A6A68695 /* CloudSettings.swift */,
@@ -2499,6 +2502,7 @@
 				7195721CA7C1BE86C333B98D /* CloudIntelligenceSettingsView.swift in Sources */,
 				9516EB6BC97296F0A7998630 /* GeminiProvider.swift in Sources */,
 				0BA3F0B349E9F1FEC102EDF1 /* CloudEgress.swift in Sources */,
+				BC1C7B4D8D4D3C1E2E2FDF61 /* CloudUsageMeter.swift in Sources */,
 				A7956BDDA7F11F9ED44C93BF /* GeminiAPI.swift in Sources */,
 				6EB9B72D90A1ABACD1AC7FD8 /* EgressRedactor.swift in Sources */,
 				FE867C3AB63648747ED710BB /* CloudSettings.swift in Sources */,
