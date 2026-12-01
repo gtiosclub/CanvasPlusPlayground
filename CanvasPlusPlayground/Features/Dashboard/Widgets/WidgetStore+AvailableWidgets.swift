@@ -17,6 +17,7 @@ extension WidgetStore {
         WidgetTypeInfo(widgetType: PinnedAssignmentsWidget.self),
         WidgetTypeInfo(widgetType: PinnedFilesWidget.self),
         WidgetTypeInfo(widgetType: TodayWidget.self),
+        WidgetTypeInfo(widgetType: CrunchWidget.self)
         WidgetTypeInfo(widgetType: BriefingWidget.self),
     ]
 
