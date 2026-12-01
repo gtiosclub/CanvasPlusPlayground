@@ -18,6 +18,7 @@ extension WidgetStore {
         WidgetTypeInfo(widgetType: PinnedFilesWidget.self),
         WidgetTypeInfo(widgetType: TodayWidget.self),
         WidgetTypeInfo(widgetType: CrunchWidget.self)
+        WidgetTypeInfo(widgetType: BriefingWidget.self),
     ]
 
     /// The default configuration of widgets when Canvas Plus is first launched.
