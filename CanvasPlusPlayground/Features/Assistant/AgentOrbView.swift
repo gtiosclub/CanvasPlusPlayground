@@ -8,7 +8,8 @@ import SwiftUI
 
 /// The floating assistant, pinned to the bottom-right corner.
 ///
-/// - Hover (Mac) or long press (iPhone): question chips spring out above the orb.
+/// - Hover (Mac) or long press (iPhone): question chips spring out above the orb. On iPhone,
+///   keep holding and slide onto a chip, then let go to ask it, like a context menu.
 /// - Click or tap: a text field and mic slide out next to it.
 /// - Asking: a mini chat card opens from the corner.
 @available(iOS 26.0, macOS 26.0, *)
@@ -20,7 +21,16 @@ struct AgentOrbOverlay: View {
     @State private var hoverEndTask: Task<Void, Never>?
     @FocusState private var isFieldFocused: Bool
 
+    /// Where each chip sits, so a press that started on the orb can land on one.
+    @State private var chipFrames: [AssistantSuggestion.ID: CGRect] = [:]
+    /// The chip under the finger while pressing and sliding.
+    @State private var pressedChip: AssistantSuggestion.ID?
+    /// Whether this press is the one that opened the chips.
+    @State private var pressOpenedChips = false
+    @State private var isPressing = false
+
     static let orbSize: CGFloat = 52
+    private static let space = "assistantOverlay"
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 12) {
@@ -36,9 +46,10 @@ struct AgentOrbOverlay: View {
             }
 
             if model.mode == .suggestions {
-                SuggestionStack(suggestions: model.suggestions) { suggestion in
+                SuggestionStack(suggestions: model.suggestions, highlighted: pressedChip, coordinateSpace: Self.space) { suggestion in
                     model.ask(suggestion.text)
                 }
+                .onPreferenceChange(ChipFramesKey.self) { chipFrames = $0 }
                 .transition(.opacity)
             }
 
@@ -69,8 +80,7 @@ struct AgentOrbOverlay: View {
                                 .onEnded { value in
                                     switch value {
                                     case .first:
-                                        guard !model.isSpotlightPresented else { return }
-                                        model.mode == .suggestions ? model.hideSuggestions() : model.showSuggestions()
+                                        holdRecognized()
                                     case .second(.first):
                                         model.toggleSpotlight()
                                     case .second(.second):
@@ -80,7 +90,15 @@ struct AgentOrbOverlay: View {
                         )
                         #if os(iOS)
                         .sensoryFeedback(.impact(weight: .light), trigger: model.mode)
+                        .sensoryFeedback(.selection, trigger: pressedChip) { _, new in new != nil }
                         #endif
+                        // Runs alongside the press: once a hold has opened the chips, follows the
+                        // finger so sliding onto a chip and letting go asks it.
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+                                .onChanged { fingerMoved(to: $0.location) }
+                                .onEnded { _ in fingerLifted() }
+                        )
                         .accessibilityLabel("Assistant")
                         .accessibilityHint("Tap to ask a question. Double tap to search everything. Touch and hold for suggestions.")
                         .accessibilityAction(named: "Search Everything") { model.toggleSpotlight() }
@@ -91,6 +109,7 @@ struct AgentOrbOverlay: View {
         }
         .padding(.trailing, 20)
         .padding(.bottom, sizeClass == .compact ? 64 : 20)
+        .coordinateSpace(.named(Self.space))
         #if os(macOS)
         .onHover { inside in
             hoverEndTask?.cancel()
@@ -109,6 +128,41 @@ struct AgentOrbOverlay: View {
             isFieldFocused = mode == .input
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.66), value: model.mode)
+    }
+
+    // MARK: Press and slide
+
+    /// The hold finished while the finger is still down.
+    private func holdRecognized() {
+        guard !model.isSpotlightPresented else { return }
+        isPressing = true
+        pressOpenedChips = model.mode != .suggestions
+        model.showSuggestions()
+    }
+
+    private func fingerMoved(to location: CGPoint) {
+        guard isPressing else { return }
+        let hit = chipFrames.first { $0.value.insetBy(dx: -8, dy: -4).contains(location) }?.key
+        if hit != pressedChip {
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) { pressedChip = hit }
+        }
+    }
+
+    private func fingerLifted() {
+        guard isPressing else { return }
+        defer {
+            isPressing = false
+            pressOpenedChips = false
+            pressedChip = nil
+        }
+
+        if let id = pressedChip, let suggestion = model.suggestions.first(where: { $0.id == id }) {
+            model.ask(suggestion.text)
+        } else if !pressOpenedChips {
+            // Holding the orb again with the chips already open closes them, as before.
+            model.hideSuggestions()
+        }
+        // Otherwise the chips stay open, to tap.
     }
 
     private var cardWidth: CGFloat {
@@ -181,6 +235,10 @@ struct SuggestionStack: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let suggestions: [AssistantSuggestion]
+    /// The chip a press from the orb is over, drawn as if hovered.
+    var highlighted: AssistantSuggestion.ID?
+    /// Where chip frames are reported, for press-and-slide from the orb.
+    var coordinateSpace: String?
     let onSelect: (AssistantSuggestion) -> Void
 
     @State private var revealed = false
@@ -196,7 +254,17 @@ struct SuggestionStack: View {
             ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
                 // Closest to the orb pops first.
                 let order = Double(suggestions.count - 1 - index)
-                SuggestionChip(suggestion: suggestion) { onSelect(suggestion) }
+                SuggestionChip(suggestion: suggestion, isHighlighted: highlighted == suggestion.id) { onSelect(suggestion) }
+                    .background {
+                        if let coordinateSpace {
+                            GeometryReader { proxy in
+                                Color.clear.preference(
+                                    key: ChipFramesKey.self,
+                                    value: [suggestion.id: proxy.frame(in: .named(coordinateSpace))]
+                                )
+                            }
+                        }
+                    }
                     .scaleEffect(revealed ? 1 : 0.5, anchor: .bottomTrailing)
                     .offset(y: revealed ? 0 : 18)
                     .opacity(revealed ? 1 : 0)
@@ -210,11 +278,23 @@ struct SuggestionStack: View {
     }
 }
 
+/// Chip frames by suggestion, in the overlay's coordinate space.
+struct ChipFramesKey: PreferenceKey {
+    static var defaultValue: [AssistantSuggestion.ID: CGRect] { [:] }
+
+    static func reduce(value: inout [AssistantSuggestion.ID: CGRect], nextValue: () -> [AssistantSuggestion.ID: CGRect]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
 struct SuggestionChip: View {
     let suggestion: AssistantSuggestion
+    var isHighlighted = false
     let action: () -> Void
 
-    @State private var isHovered = false
+    @State private var hovering = false
+
+    private var isHovered: Bool { hovering || isHighlighted }
 
     var body: some View {
         Button(action: action) {
@@ -235,7 +315,7 @@ struct SuggestionChip: View {
         }
         .buttonStyle(AssistantPressStyle())
         .onHover { hovering in
-            withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) { isHovered = hovering }
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) { self.hovering = hovering }
         }
     }
 }
