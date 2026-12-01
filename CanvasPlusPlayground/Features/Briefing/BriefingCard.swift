@@ -143,7 +143,8 @@ enum BriefingCardBuilder {
                 destinations[item.id] = .allCalendar
             case .toDo:
                 destinations[item.id] = .allToDos
-            case .file:
+            case .file, .passage, .assignmentGroup:
+                // No screen of their own to open from a chip.
                 break
             }
         }
