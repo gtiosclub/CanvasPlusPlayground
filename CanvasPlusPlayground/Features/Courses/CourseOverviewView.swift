@@ -11,6 +11,9 @@ struct CourseOverviewView: View {
     @Environment(ProfileManager.self) private var profileManager
     @Environment(ToDoListManager.self) private var toDoListManager
     @Environment(NavigationModel.self) private var navigationModel
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
 
     let course: Course
 
@@ -34,31 +37,45 @@ struct CourseOverviewView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: isCompact ? 16 : 24) {
                 Text(course.displayName)
-                    .font(.system(size: 56, weight: .heavy))
+                    .font(isCompact ? .title.weight(.bold) : .system(size: 56, weight: .heavy))
+                    .lineLimit(isCompact ? 3 : 2)
+                    .minimumScaleFactor(0.7)
                     .padding(.bottom, 4)
 
-                HStack(alignment: .top, spacing: 20) {
-                    // Left column: expandable page rows
-                    VStack(alignment: .leading, spacing: 0) {
-                        assignmentsExpandableRow
-                        announcementsExpandableRow
-                        calendarExpandableRow
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    // Right column: grade + to-do cards
-                    VStack(spacing: 16) {
+                if isCompact {
+                    // iPhone: the cards side by side on top, then full-width rows.
+                    HStack(alignment: .top, spacing: 12) {
                         gradeCard
                         toDoCard
                     }
-                    .frame(width: 220)
+                    // Both cards take the taller one's height.
+                    .fixedSize(horizontal: false, vertical: true)
+
+                    pageRows
+                } else {
+                    HStack(alignment: .top, spacing: 20) {
+                        // Left column: expandable page rows
+                        pageRows
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                        // Right column: grade + to-do cards
+                        VStack(spacing: 16) {
+                            gradeCard
+                            toDoCard
+                        }
+                        .frame(width: 220)
+                    }
                 }
             }
-            .padding(24)
+            .padding(isCompact ? 16 : 24)
+            // Leave room for the add button so the last row isn't covered.
+            .padding(.bottom, 60)
         }
         .overlay(alignment: .bottomTrailing) {
+            // On iPhone the add button lives in the toolbar, clear of the assistant orb.
+            if !isCompact {
             Button {
                 showTodoCreation = true
             } label: {
@@ -76,7 +93,21 @@ struct CourseOverviewView: View {
             }
             #endif
             .padding(24)
+            }
         }
+        #if os(iOS)
+        .toolbar {
+            if isCompact {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Add To-Do", systemImage: "plus") {
+                        showTodoCreation = true
+                    }
+                }
+            }
+        }
+        // The page shows the full course name, so the bar keeps a small title.
+        .navigationBarTitleDisplayMode(isCompact ? .inline : .automatic)
+        #endif
         #if !os(macOS)
         .sheet(isPresented: $showTodoCreation) {
             CourseTodoCreationSheet(course: course)
@@ -92,6 +123,33 @@ struct CourseOverviewView: View {
         .navigationTitle(course.displayName)
         .task {
             await gradesVM.getEnrollments(currentUserID: profileManager.currentUser?.id)
+        }
+    }
+
+    // MARK: - Sizing
+
+    /// iPhone, or a narrow iPad window.
+    private var isCompact: Bool {
+        #if os(iOS)
+        horizontalSizeClass == .compact
+        #else
+        false
+        #endif
+    }
+
+    private var rowTitleFont: Font {
+        isCompact ? .title3.weight(.semibold) : .system(size: 30, weight: .semibold)
+    }
+
+    private var cardTitleFont: Font {
+        isCompact ? .headline : .system(size: 30, weight: .semibold)
+    }
+
+    private var pageRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            assignmentsExpandableRow
+            announcementsExpandableRow
+            calendarExpandableRow
         }
     }
 
@@ -112,7 +170,7 @@ struct CourseOverviewView: View {
             } label: {
                 HStack {
                     Text("Assignments")
-                        .font(.system(size: 30, weight: .semibold))
+                        .font(rowTitleFont)
                         .foregroundStyle(.primary)
                     Spacer()
                     Image(systemName: "chevron.down")
@@ -150,7 +208,7 @@ struct CourseOverviewView: View {
             } label: {
                 HStack {
                     Text("Announcements")
-                        .font(.system(size: 30, weight: .semibold))
+                        .font(rowTitleFont)
                         .foregroundStyle(.primary)
                     Spacer()
                     Image(systemName: "chevron.down")
@@ -188,7 +246,7 @@ struct CourseOverviewView: View {
             } label: {
                 HStack {
                     Text("Calendar")
-                        .font(.system(size: 30, weight: .semibold))
+                        .font(rowTitleFont)
                         .foregroundStyle(.primary)
                     Spacer()
                     Image(systemName: "chevron.down")
@@ -218,7 +276,8 @@ struct CourseOverviewView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("Grade")
-                        .font(.system(size: 30, weight: .semibold))
+                        .font(cardTitleFont)
+                        .lineLimit(1)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .foregroundStyle(.secondary)
@@ -228,7 +287,8 @@ struct CourseOverviewView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
             }
-            .padding(16)
+            .padding(isCompact ? 12 : 16)
+            .frame(maxWidth: .infinity, maxHeight: isCompact ? .infinity : nil, alignment: .topLeading)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
@@ -239,18 +299,18 @@ struct CourseOverviewView: View {
 
         return ZStack {
             Circle()
-                .stroke(Color.secondary.opacity(0.2), lineWidth: 12)
+                .stroke(Color.secondary.opacity(0.2), lineWidth: isCompact ? 9 : 12)
 
             Circle()
                 .trim(from: 0, to: ringProgress)
-                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: isCompact ? 9 : 12, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.easeOut(duration: 0.8), value: ringProgress)
 
             Text("\(Int(scoreValue))%")
-                .font(.system(size: 30, weight: .semibold))
+                .font(isCompact ? .title3.weight(.semibold) : .system(size: 30, weight: .semibold))
         }
-        .frame(width: 120, height: 120)
+        .frame(width: isCompact ? 84 : 120, height: isCompact ? 84 : 120)
         .onAppear {
             animateRingToCurrentScore()
         }
@@ -283,7 +343,8 @@ struct CourseOverviewView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("To-Do List")
-                        .font(.system(size: 30, weight: .semibold))
+                        .font(cardTitleFont)
+                        .lineLimit(1)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .foregroundStyle(.secondary)
@@ -313,9 +374,21 @@ struct CourseOverviewView: View {
                     }
                 }
             }
-            .padding(16)
+            .padding(isCompact ? 12 : 16)
+            .frame(maxWidth: .infinity, maxHeight: isCompact ? .infinity : nil, alignment: .topLeading)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
+    }
+}
+
+extension Font {
+    /// Headings inside an expanded course overview section ("This Week"), a step below the row title.
+    static var courseOverviewSubheading: Font {
+        #if os(macOS)
+        .system(size: 22, weight: .semibold)
+        #else
+        .headline
+        #endif
     }
 }
