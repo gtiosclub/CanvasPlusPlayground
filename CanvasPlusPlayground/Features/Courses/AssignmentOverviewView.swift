@@ -126,7 +126,7 @@ struct AssignmentOverviewView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
                 Text(title)
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.courseOverviewSubheading)
 
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
