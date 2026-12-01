@@ -42,6 +42,7 @@ struct PinnedItemsView: View {
         .navigationTitle("Pinned")
         .navigationDestination(item: $selectedItem) { item in
             PinnedItemDetailView(item: item)
+                .swipeEntrance()
                 .id(item.id)
         }
         .overlay {

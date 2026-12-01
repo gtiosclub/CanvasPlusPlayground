@@ -118,7 +118,7 @@ class NavigationModel {
         func destinationView() -> some View {
             switch self {
             case .course(let course):
-                CourseView(course: course)
+                CourseOverviewView(course: course)
             case let .coursePage(coursePage, course):
                 CourseDetailView(course: course, coursePage: coursePage)
             case .announcement(let announcement):
@@ -201,21 +201,45 @@ class NavigationModel {
     // MARK: - Tab-based navigation
     var selectedTab: Tab = .dashboard {
         didSet {
+            previousTab = oldValue
             // when switching tab, flush the course path, this is unique to mac and ipad
+            let pops = popCount
             coursePath = NavigationPath()
+            popCount = pops // a tab switch isn't a pop; the outgoing page must not slide
             courseDestinations = []
         }
     }
 
+    /// The tab shown before `selectedTab`; picks the direction of the sidebar slide.
+    private(set) var previousTab: Tab = .dashboard
+
+    /// True when the last stack change was a push, so a newly built page slides in.
+    /// False after pops and tab switches, so pages restored with a tab don't slide.
+    private(set) var isPushing = false
+
+    /// Bumped on every pop so the page it reveals can slide back in.
+    private(set) var popCount = 0
+
+    private func trackStackChange(from oldCount: Int, to newCount: Int) {
+        isPushing = newCount > oldCount
+        if newCount < oldCount { popCount += 1 }
+    }
+
     // Each tab maintains its own NavigationPath (stack)
-    var allCoursesPath = NavigationPath() // for Tab.allCourses
-    var dashboardPath = NavigationPath()
+    var allCoursesPath = NavigationPath() { // for Tab.allCourses
+        didSet { trackStackChange(from: oldValue.count, to: allCoursesPath.count) }
+    }
+    var dashboardPath = NavigationPath() {
+        didSet { trackStackChange(from: oldValue.count, to: dashboardPath.count) }
+    }
 
     // breadcrumbs support
     var allCoursesDestinations: [Destination] = []
     var dashboardDestinations: [Destination] = []
     var courseDestinations: [Destination] = []
-    var coursePath = NavigationPath() // for Tab.coursePage(id:page:)
+    var coursePath = NavigationPath() { // for Tab.coursePage(id:page:)
+        didSet { trackStackChange(from: oldValue.count, to: coursePath.count) }
+    }
 
     var navigationPath: NavigationPath {
         set {

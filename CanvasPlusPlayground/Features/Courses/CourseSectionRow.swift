@@ -17,7 +17,7 @@ struct CourseSectionRow: View {
         case .announcements:
             expandable { AnnouncementOverviewView(course: course) }
         case .calendar:
-            expandable { CalendarOverviewView(course: course) }
+            expandable { CalendarOverviewView(course: course, meetings: []) }
         case .syllabus:
             let excerpt = CoursePreviewSelection.syllabusExcerpt(course.syllabusBody)
             if excerpt.isEmpty {
@@ -42,7 +42,7 @@ struct CourseSectionRow: View {
             preview { CourseQuizzesPreview(course: course) }
         case .modules:
             preview { CourseModulesPreview(course: course) }
-        case .home:
+        case .home, .ask:
             plainRow
         }
     }

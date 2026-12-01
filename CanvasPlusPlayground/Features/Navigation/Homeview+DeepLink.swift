@@ -98,7 +98,10 @@ extension HomeView {
 
         guard let destination = destinationForDeepLink(type: type, id: id) else { return false }
 
-        navigationModel.selectedTab = .dashboard
+        // A jump, not a sidebar move: skip the tab slide so the push below is the only motion.
+        withTransaction(\.disablesAnimations, true) {
+            navigationModel.selectedTab = .dashboard
+        }
         DispatchQueue.main.async {
             navigationModel.dashboardPath.append(destination)
         }

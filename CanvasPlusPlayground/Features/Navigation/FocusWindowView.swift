@@ -31,6 +31,7 @@ struct FocusWindowView: View {
             } else if let destination {
                 NavigationStack(path: $navigationModel.navigationPath) {
                     destination.destinationView()
+                        .swipeEntrance(pushed: false)
                         .defaultNavigationDestination()
                 }
                 .environment(navigationModel)

@@ -24,17 +24,20 @@ struct OnboardingFlowView: View {
             WelcomeView {
                 navigationPath.append(.setup)
             }
+            .swipeEntrance(pushed: false)
             .navigationDestination(for: OnboardingStep.self) { step in
                 switch step {
                 case .setup:
                     SetupView(isOnboarding: true) {
                         navigationPath.append(.completion)
                     }
+                    .swipeEntrance()
                 case .completion:
                     OnboardingCompletionView {
                         completeOnboarding()
                     }
                     .navigationBarBackButtonHidden()
+                    .swipeEntrance()
                 }
             }
         }

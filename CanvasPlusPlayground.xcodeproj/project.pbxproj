@@ -60,6 +60,10 @@
 		8C5A13192F8D961200E09B46 /* DetailContainerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C5A13182F8D961200E09B46 /* DetailContainerView.swift */; };
 		8C5A131B2F8D96A400E09B46 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C5A131A2F8D96A400E09B46 /* SidebarView.swift */; };
 		8C5A131D2F8DA17000E09B46 /* CourseOverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C5A131C2F8DA17000E09B46 /* CourseOverviewView.swift */; };
+		571790B100DEB102487D16AD /* CourseGradeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 004E75CA2E549FC0FC4BE177 /* CourseGradeWidget.swift */; };
+		974FA80C099FABA8483A8D9A /* CourseToDoWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E7E64942441B0C1D02C3AE6 /* CourseToDoWidget.swift */; };
+		D75A5C08F647764DE91D2328 /* CourseWidgetCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F64E369D4FA7733B22770E5 /* CourseWidgetCard.swift */; };
+		A4D289F934A37920D270793B /* CourseTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B927AC59B451D9786070406 /* CourseTabBar.swift */; };
 		B39ACD0293FE42A49B6251A5 /* CourseGroupsPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F97682C5F3D496E8EA7E95B /* CourseGroupsPreview.swift */; };
 		4D0948EA9A47496E921B2B72 /* CoursePeoplePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54AB40CD72F945649348302B /* CoursePeoplePreview.swift */; };
 		AF4DD2AD41C44A8DBD2665C2 /* CourseQuizzesPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F90D2DC301D49EA9D05E150 /* CourseQuizzesPreview.swift */; };
@@ -496,6 +500,10 @@
 		8C5A13182F8D961200E09B46 /* DetailContainerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailContainerView.swift; sourceTree = "<group>"; };
 		8C5A131A2F8D96A400E09B46 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
 		8C5A131C2F8DA17000E09B46 /* CourseOverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseOverviewView.swift; sourceTree = "<group>"; };
+		004E75CA2E549FC0FC4BE177 /* CourseGradeWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseGradeWidget.swift; sourceTree = "<group>"; };
+		3E7E64942441B0C1D02C3AE6 /* CourseToDoWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseToDoWidget.swift; sourceTree = "<group>"; };
+		8F64E369D4FA7733B22770E5 /* CourseWidgetCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseWidgetCard.swift; sourceTree = "<group>"; };
+		2B927AC59B451D9786070406 /* CourseTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseTabBar.swift; sourceTree = "<group>"; };
 		9F97682C5F3D496E8EA7E95B /* CourseGroupsPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseGroupsPreview.swift; sourceTree = "<group>"; };
 		54AB40CD72F945649348302B /* CoursePeoplePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoursePeoplePreview.swift; sourceTree = "<group>"; };
 		9F90D2DC301D49EA9D05E150 /* CourseQuizzesPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseQuizzesPreview.swift; sourceTree = "<group>"; };
@@ -1179,6 +1187,10 @@
 				8CD6A4E82F95EA4000BD3903 /* AnnouncementOverviewView.swift */,
 				8CD6A4E62F95E36700BD3903 /* AssignmentOverviewView.swift */,
 				8C5A131C2F8DA17000E09B46 /* CourseOverviewView.swift */,
+				004E75CA2E549FC0FC4BE177 /* CourseGradeWidget.swift */,
+				3E7E64942441B0C1D02C3AE6 /* CourseToDoWidget.swift */,
+				8F64E369D4FA7733B22770E5 /* CourseWidgetCard.swift */,
+				2B927AC59B451D9786070406 /* CourseTabBar.swift */,
 				9F97682C5F3D496E8EA7E95B /* CourseGroupsPreview.swift */,
 				54AB40CD72F945649348302B /* CoursePeoplePreview.swift */,
 				9F90D2DC301D49EA9D05E150 /* CourseQuizzesPreview.swift */,
@@ -2410,6 +2422,10 @@
 				B7CC4D432D8DFF0A00254F55 /* PickerServiceViewModifier.swift in Sources */,
 				B73AE0BD2D4FB68B007094A8 /* Profile.swift in Sources */,
 				8C5A131D2F8DA17000E09B46 /* CourseOverviewView.swift in Sources */,
+				571790B100DEB102487D16AD /* CourseGradeWidget.swift in Sources */,
+				974FA80C099FABA8483A8D9A /* CourseToDoWidget.swift in Sources */,
+				D75A5C08F647764DE91D2328 /* CourseWidgetCard.swift in Sources */,
+				A4D289F934A37920D270793B /* CourseTabBar.swift in Sources */,
 				B39ACD0293FE42A49B6251A5 /* CourseGroupsPreview.swift in Sources */,
 				4D0948EA9A47496E921B2B72 /* CoursePeoplePreview.swift in Sources */,
 				AF4DD2AD41C44A8DBD2665C2 /* CourseQuizzesPreview.swift in Sources */,
