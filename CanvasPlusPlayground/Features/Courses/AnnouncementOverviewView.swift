@@ -85,7 +85,7 @@ struct AnnouncementOverviewView: View {
     private func announcementSection(label: String, announcements: [DiscussionTopic]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(label)
-                .font(.courseOverviewSubheading)
+                .font(.system(size: 22, weight: .semibold))
 
             VStack(spacing: 8) {
                 ForEach(announcements) { announcement in

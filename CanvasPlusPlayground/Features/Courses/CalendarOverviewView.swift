@@ -111,7 +111,7 @@ struct CalendarOverviewView: View {
                 .buttonStyle(.plain)
 
                 Text(weekTitle)
-                    .font(.courseOverviewSubheading)
+                    .font(.system(size: 22, weight: .semibold))
                     .frame(maxWidth: .infinity)
 
                 Button { incrementWeek() } label: {
