@@ -20,6 +20,7 @@
 		431D13FB09310539DD42AFC6 /* StartMyDayPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C1E7A5CF4B14CA802CC6666 /* StartMyDayPanel.swift */; };
 		1E159D1E17E16AAAD2722FAE /* StartMyDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 179706E5357E3C04E3D13CDF /* StartMyDay.swift */; };
 		A91E2E544EB83B47064FFCA3 /* AssistantHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B7A5EBB6655BE8504E5516A /* AssistantHost.swift */; };
+		DB9703955876B749F6DF9B7C /* OrbPlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3C54D4C1F619CCD238DB306 /* OrbPlacement.swift */; };
 		C9DD97ED47BA4C1B316FA42E /* AgentOrbView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB9DCD00C124159A4158AF9F /* AgentOrbView.swift */; };
 		15CA3BD4C829C0A4FB79FA9F /* VoiceInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 382A6468BE1D2FB7943FFC6A /* VoiceInput.swift */; };
 		6E7EEB4F433C2E304DD864D9 /* AssistantModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9186B7A9171122C172852BD2 /* AssistantModel.swift */; };
@@ -456,6 +457,7 @@
 		5C1E7A5CF4B14CA802CC6666 /* StartMyDayPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartMyDayPanel.swift; sourceTree = "<group>"; };
 		179706E5357E3C04E3D13CDF /* StartMyDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartMyDay.swift; sourceTree = "<group>"; };
 		0B7A5EBB6655BE8504E5516A /* AssistantHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantHost.swift; sourceTree = "<group>"; };
+		A3C54D4C1F619CCD238DB306 /* OrbPlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbPlacement.swift; sourceTree = "<group>"; };
 		FB9DCD00C124159A4158AF9F /* AgentOrbView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentOrbView.swift; sourceTree = "<group>"; };
 		382A6468BE1D2FB7943FFC6A /* VoiceInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceInput.swift; sourceTree = "<group>"; };
 		9186B7A9171122C172852BD2 /* AssistantModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantModel.swift; sourceTree = "<group>"; };
@@ -936,6 +938,7 @@
 			isa = PBXGroup;
 			children = (
 				0B7A5EBB6655BE8504E5516A /* AssistantHost.swift */,
+				A3C54D4C1F619CCD238DB306 /* OrbPlacement.swift */,
 				FB9DCD00C124159A4158AF9F /* AgentOrbView.swift */,
 				382A6468BE1D2FB7943FFC6A /* VoiceInput.swift */,
 				9186B7A9171122C172852BD2 /* AssistantModel.swift */,
@@ -2483,6 +2486,7 @@
 				431D13FB09310539DD42AFC6 /* StartMyDayPanel.swift in Sources */,
 				1E159D1E17E16AAAD2722FAE /* StartMyDay.swift in Sources */,
 				A91E2E544EB83B47064FFCA3 /* AssistantHost.swift in Sources */,
+				DB9703955876B749F6DF9B7C /* OrbPlacement.swift in Sources */,
 				C9DD97ED47BA4C1B316FA42E /* AgentOrbView.swift in Sources */,
 				15CA3BD4C829C0A4FB79FA9F /* VoiceInput.swift in Sources */,
 				6E7EEB4F433C2E304DD864D9 /* AssistantModel.swift in Sources */,
