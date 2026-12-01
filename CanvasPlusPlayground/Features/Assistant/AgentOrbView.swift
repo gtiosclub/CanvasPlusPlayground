@@ -6,12 +6,14 @@
 import SwiftData
 import SwiftUI
 
-/// The floating assistant, pinned to the bottom-right corner.
+/// The floating assistant, resting along the bottom of the window (bottom-left at first).
 ///
 /// - Hover (Mac) or long press (iPhone): question chips spring out above the orb. On iPhone,
 ///   keep holding and slide onto a chip, then let go to ask it, like a context menu.
 /// - Click or tap: a text field and mic slide out next to it.
-/// - Asking: a mini chat card opens from the corner.
+/// - Asking: a mini chat card opens from the orb's side.
+/// - Drag: the orb follows the finger and, when let go, falls back to the bottom. It remembers
+///   where it was left.
 @available(iOS 26.0, macOS 26.0, *)
 struct AgentOrbOverlay: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -29,112 +31,253 @@ struct AgentOrbOverlay: View {
     @State private var pressOpenedChips = false
     @State private var isPressing = false
 
+    /// Where the orb was left, as a fraction of the bottom edge (0 = left, where it starts).
+    @AppStorage("assistant.orbRestingX") private var orbFraction: Double = 0
+    /// How far the orb is from its resting spot while dragged or falling.
+    @State private var dragX: CGFloat = 0
+    @State private var dragY: CGFloat = 0
+    @State private var isDragging = false
+    @State private var isSquashed = false
+    @State private var landings = 0
+
     static let orbSize: CGFloat = 52
     private static let space = "assistantOverlay"
+    private var radius: CGFloat { Self.orbSize / 2 }
+
+    /// Where things go for the current window size.
+    private struct Layout {
+        let size: CGSize
+        let restX: CGFloat
+        let restY: CGFloat
+        let onRight: Bool
+        let inputBeside: Bool
+    }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 12) {
-            if model.mode == .chat {
-                AssistantChatCard(model: model)
-                    .environment(model)
-                    .frame(width: cardWidth)
-                    .frame(maxHeight: 560)
-                    .transition(.asymmetric(
-                        insertion: .scale(scale: 0.2, anchor: .bottomTrailing).combined(with: .opacity),
-                        removal: .scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity)
-                    ))
-            }
+        GeometryReader { proxy in
+            let layout = layout(for: proxy)
 
-            if model.mode == .suggestions {
-                SuggestionStack(suggestions: model.suggestions, highlighted: pressedChip, coordinateSpace: Self.space) { suggestion in
-                    model.ask(suggestion.text)
+            VStack(alignment: layout.onRight ? .trailing : .leading, spacing: 12) {
+                if model.mode == .chat {
+                    AssistantChatCard(model: model)
+                        .environment(model)
+                        .frame(width: cardWidth)
+                        .frame(maxHeight: 560)
+                        .transition(.asymmetric(
+                            insertion: .scale(scale: 0.2, anchor: layout.onRight ? .bottomTrailing : .bottomLeading).combined(with: .opacity),
+                            removal: .scale(scale: 0.6, anchor: layout.onRight ? .bottomTrailing : .bottomLeading).combined(with: .opacity)
+                        ))
                 }
-                .onPreferenceChange(ChipFramesKey.self) { chipFrames = $0 }
-                .transition(.opacity)
-            }
 
-            HStack(alignment: .center, spacing: 10) {
-                if model.mode == .input {
-                    AssistantInputBar(model: model, isFocused: $isFieldFocused)
-                        .frame(width: inputWidth)
-                        .transition(.scale(scale: 0.15, anchor: .trailing).combined(with: .opacity))
+                if model.mode == .suggestions {
+                    SuggestionStack(suggestions: model.suggestions, highlighted: pressedChip, coordinateSpace: Self.space, alignment: layout.onRight ? .trailing : .leading) { suggestion in
+                        model.ask(suggestion.text)
+                    }
+                    .onPreferenceChange(ChipFramesKey.self) { chipFrames = $0 }
+                    #if os(macOS)
+                    .onHover(perform: hoverChanged)
+                    #endif
+                    .transition(.opacity)
+                }
+
+                if model.mode == .input && !layout.inputBeside {
+                    inputBar(anchor: layout.onRight ? .bottomTrailing : .bottomLeading)
                 }
 
                 if model.mode != .chat {
-                    AgentOrb(isActive: model.mode != .idle || model.isSpotlightPresented, isListening: model.voice.isListening)
-                        .overlay(alignment: .topTrailing) {
-                            if model.hasConversation && model.mode == .idle {
-                                Circle()
-                                    .fill(.blue)
-                                    .frame(width: 11, height: 11)
-                                    .overlay(Circle().strokeBorder(.white, lineWidth: 2))
-                                    .transition(.scale.combined(with: .opacity))
-                                    .accessibilityLabel("Conversation in progress")
-                            }
-                        }
-                        // Long press wins over taps, and a double tap wins over a single one, so
-                        // holding never opens the text field and a double tap never opens it twice.
-                        .gesture(
-                            LongPressGesture(minimumDuration: 0.35)
-                                .exclusively(before: TapGesture(count: 2).exclusively(before: TapGesture()))
-                                .onEnded { value in
-                                    switch value {
-                                    case .first:
-                                        holdRecognized()
-                                    case .second(.first):
-                                        model.toggleSpotlight()
-                                    case .second(.second):
-                                        model.isSpotlightPresented ? model.toggleSpotlight() : model.tapOrb()
-                                    }
-                                }
-                        )
-                        #if os(iOS)
-                        .sensoryFeedback(.impact(weight: .light), trigger: model.mode)
-                        .sensoryFeedback(.selection, trigger: pressedChip) { _, new in new != nil }
-                        #endif
-                        // Runs alongside the press: once a hold has opened the chips, follows the
-                        // finger so sliding onto a chip and letting go asks it.
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
-                                .onChanged { fingerMoved(to: $0.location) }
-                                .onEnded { _ in fingerLifted() }
-                        )
-                        .accessibilityLabel("Assistant")
-                        .accessibilityHint("Tap to ask a question. Double tap to search everything. Touch and hold for suggestions.")
-                        .accessibilityAction(named: "Search Everything") { model.toggleSpotlight() }
-                        .accessibilityAddTraits(.isButton)
-                        .transition(.scale.combined(with: .opacity))
+                    orbRow(layout)
                 }
             }
+            .padding(.horizontal, OrbPlacement.margin)
+            .padding(.bottom, bottomPadding)
+            .frame(width: layout.size.width, height: layout.size.height, alignment: layout.onRight ? .bottomTrailing : .bottomLeading)
         }
-        .padding(.trailing, 20)
-        .padding(.bottom, sizeClass == .compact ? 64 : 20)
         .coordinateSpace(.named(Self.space))
-        #if os(macOS)
-        .onHover { inside in
-            hoverEndTask?.cancel()
-            if inside {
-                model.showSuggestions()
-            } else {
-                hoverEndTask = Task {
-                    try? await Task.sleep(for: .milliseconds(450))
-                    guard !Task.isCancelled else { return }
-                    model.hideSuggestions()
-                }
-            }
-        }
-        #endif
         .onChange(of: model.mode) { _, mode in
             isFieldFocused = mode == .input
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.42, dampingFraction: 0.66), value: model.mode)
     }
 
+    private func layout(for proxy: GeometryProxy) -> Layout {
+        let size = proxy.size
+        let restY = size.height - bottomPadding - radius
+        let restX = OrbPlacement.x(forFraction: orbFraction, width: size.width, radius: radius)
+        let onRight = restX >= size.width / 2
+        // The text field slides out beside the orb when there's room, otherwise above it.
+        let room = onRight
+            ? restX - radius - 10 - OrbPlacement.margin
+            : size.width - OrbPlacement.margin - (restX + radius + 10)
+        return Layout(size: size, restX: restX, restY: restY, onRight: onRight, inputBeside: room >= inputWidth)
+    }
+
+    // MARK: Orb row
+
+    /// A full-width row along the bottom; the orb sits at its resting x inside it.
+    private func orbRow(_ layout: Layout) -> some View {
+        let rowWidth = max(layout.size.width - OrbPlacement.margin * 2, Self.orbSize)
+        let orbLeading = layout.restX - OrbPlacement.margin - radius
+
+        return ZStack(alignment: .leading) {
+            if model.mode == .input && layout.inputBeside {
+                inputBar(anchor: layout.onRight ? .trailing : .leading)
+                    .offset(x: layout.onRight ? orbLeading - 10 - inputWidth : orbLeading + Self.orbSize + 10)
+            }
+
+            orb(layout)
+                .offset(x: orbLeading)
+                .animation(.spring(response: 0.5, dampingFraction: 0.72), value: layout.restX)
+                .offset(x: dragX)
+                .offset(y: dragY)
+        }
+        .frame(width: rowWidth, height: Self.orbSize, alignment: .leading)
+    }
+
+    private func inputBar(anchor: UnitPoint) -> some View {
+        AssistantInputBar(model: model, isFocused: $isFieldFocused)
+            .frame(width: inputWidth)
+            .transition(.scale(scale: 0.15, anchor: anchor).combined(with: .opacity))
+    }
+
+    private func orb(_ layout: Layout) -> some View {
+        AgentOrb(isActive: model.mode != .idle || model.isSpotlightPresented || isDragging, isListening: model.voice.isListening)
+            .overlay(alignment: .topTrailing) {
+                if model.hasConversation && model.mode == .idle {
+                    Circle()
+                        .fill(.blue)
+                        .frame(width: 11, height: 11)
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 2))
+                        .transition(.scale.combined(with: .opacity))
+                        .accessibilityLabel("Conversation in progress")
+                }
+            }
+            .scaleEffect(isDragging ? 1.12 : 1)
+            .scaleEffect(x: isSquashed ? 1.16 : 1, y: isSquashed ? 0.84 : 1, anchor: .bottom)
+            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: isDragging)
+            // Long press wins over taps, and a double tap wins over a single one, so
+            // holding never opens the text field and a double tap never opens it twice.
+            .gesture(
+                LongPressGesture(minimumDuration: 0.35)
+                    .exclusively(before: TapGesture(count: 2).exclusively(before: TapGesture()))
+                    .onEnded { value in
+                        switch value {
+                        case .first:
+                            holdRecognized()
+                        case .second(.first):
+                            model.toggleSpotlight()
+                        case .second(.second):
+                            model.isSpotlightPresented ? model.toggleSpotlight() : model.tapOrb()
+                        }
+                    }
+            )
+            #if os(iOS)
+            .sensoryFeedback(.impact(weight: .light), trigger: model.mode)
+            .sensoryFeedback(.selection, trigger: pressedChip) { _, new in new != nil }
+            .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: landings)
+            #endif
+            // Runs alongside the press. After a hold has opened the chips it follows the finger
+            // so sliding onto a chip and letting go asks it; moving straight away drags the orb.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+                    .onChanged { value in
+                        if isPressing {
+                            fingerMoved(to: value.location)
+                        } else {
+                            dragChanged(value, layout: layout)
+                        }
+                    }
+                    .onEnded { value in
+                        if isPressing {
+                            fingerLifted()
+                        } else {
+                            dragEnded(value, layout: layout)
+                        }
+                    }
+            )
+            #if os(macOS)
+            .onHover(perform: hoverChanged)
+            #endif
+            .accessibilityLabel("Assistant")
+            .accessibilityHint("Tap to ask a question. Double tap to search everything. Touch and hold for suggestions. Drag to move.")
+            .accessibilityAction(named: "Search Everything") { model.toggleSpotlight() }
+            .accessibilityAddTraits(.isButton)
+            .transition(.scale.combined(with: .opacity))
+    }
+
+    // MARK: Drag and fall
+
+    private func dragChanged(_ value: DragGesture.Value, layout: Layout) {
+        guard !model.isSpotlightPresented, model.mode == .idle || isDragging else { return }
+
+        if !isDragging {
+            // A short wobble is still a tap; past this the finger is moving the orb.
+            guard hypot(value.translation.width, value.translation.height) > 10 else { return }
+            isDragging = true
+        }
+
+        // Stay on screen; below the resting row only stretches a little.
+        let minDX = radius - layout.restX
+        let maxDX = layout.size.width - radius - layout.restX
+        let minDY = radius - layout.restY
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            dragX = min(max(value.translation.width, minDX), maxDX)
+            dragY = max(min(value.translation.height, 12), minDY)
+        }
+    }
+
+    private func dragEnded(_ value: DragGesture.Value, layout: Layout) {
+        guard isDragging else { return }
+        isDragging = false
+
+        // Keep a bit of the throw, then pick the spot it'll land on.
+        let currentX = layout.restX + dragX
+        let thrownX = OrbPlacement.clamp(currentX + value.velocity.width * 0.12, width: layout.size.width, radius: radius)
+        let fraction = OrbPlacement.fraction(of: thrownX, width: layout.size.width, radius: radius)
+        let landingX = thrownX
+
+        // Re-base on the new resting spot so the orb doesn't jump.
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            orbFraction = fraction
+            dragX = currentX - landingX
+        }
+
+        guard !reduceMotion else {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                dragX = 0
+                dragY = 0
+            }
+            return
+        }
+
+        let fall = OrbPlacement.fallDuration(height: -dragY)
+        withAnimation(.easeOut(duration: fall)) { dragX = 0 }
+        // Gravity: slow at the top, fastest at the bottom.
+        withAnimation(.timingCurve(0.55, 0, 1, 1, duration: fall)) {
+            dragY = 0
+        } completion: {
+            land()
+        }
+    }
+
+    /// A squash on impact, then a springy recovery.
+    private func land() {
+        landings += 1
+        withAnimation(.spring(response: 0.14, dampingFraction: 0.7)) {
+            isSquashed = true
+        } completion: {
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.42)) { isSquashed = false }
+        }
+    }
+
     // MARK: Press and slide
 
     /// The hold finished while the finger is still down.
     private func holdRecognized() {
-        guard !model.isSpotlightPresented else { return }
+        guard !model.isSpotlightPresented, !isDragging else { return }
         isPressing = true
         pressOpenedChips = model.mode != .suggestions
         model.showSuggestions()
@@ -163,6 +306,25 @@ struct AgentOrbOverlay: View {
             model.hideSuggestions()
         }
         // Otherwise the chips stay open, to tap.
+    }
+
+    #if os(macOS)
+    private func hoverChanged(_ inside: Bool) {
+        hoverEndTask?.cancel()
+        if inside {
+            model.showSuggestions()
+        } else {
+            hoverEndTask = Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                guard !Task.isCancelled else { return }
+                model.hideSuggestions()
+            }
+        }
+    }
+    #endif
+
+    private var bottomPadding: CGFloat {
+        sizeClass == .compact ? 64 : 20
     }
 
     private var cardWidth: CGFloat {
@@ -239,12 +401,14 @@ struct SuggestionStack: View {
     var highlighted: AssistantSuggestion.ID?
     /// Where chip frames are reported, for press-and-slide from the orb.
     var coordinateSpace: String?
+    /// Which side the chips line up on: the orb's side.
+    var alignment: HorizontalAlignment = .trailing
     let onSelect: (AssistantSuggestion) -> Void
 
     @State private var revealed = false
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 8) {
+        VStack(alignment: alignment, spacing: 8) {
             Text("Ways to get started")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
@@ -265,7 +429,7 @@ struct SuggestionStack: View {
                             }
                         }
                     }
-                    .scaleEffect(revealed ? 1 : 0.5, anchor: .bottomTrailing)
+                    .scaleEffect(revealed ? 1 : 0.5, anchor: alignment == .trailing ? .bottomTrailing : .bottomLeading)
                     .offset(y: revealed ? 0 : 18)
                     .opacity(revealed ? 1 : 0)
                     .animation(

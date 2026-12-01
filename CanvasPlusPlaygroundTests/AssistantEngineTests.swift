@@ -317,3 +317,29 @@ struct AssistantTextCleanupTests {
         #expect(AssistantEngine.readable("Lab 2—the hard one—is due Friday.", calendar: calendar) == "Lab 2 the hard one is due Friday.")
     }
 }
+
+// MARK: - Orb placement
+
+struct OrbPlacementTests {
+    let width: CGFloat = 402
+    let radius: CGFloat = 26
+
+    @Test func fractionRoundTrips() {
+        for fraction in [0.0, 0.25, 0.5, 1.0] {
+            let x = OrbPlacement.x(forFraction: fraction, width: width, radius: radius)
+            #expect(abs(OrbPlacement.fraction(of: x, width: width, radius: radius) - fraction) < 0.0001)
+        }
+    }
+
+    @Test func startsBottomLeftAndStaysOnScreen() {
+        #expect(OrbPlacement.x(forFraction: 0, width: width, radius: radius) == OrbPlacement.margin + radius)
+        #expect(OrbPlacement.clamp(-100, width: width, radius: radius) == OrbPlacement.margin + radius)
+        #expect(OrbPlacement.clamp(1_000, width: width, radius: radius) == width - OrbPlacement.margin - radius)
+    }
+
+    @Test func higherFallsTakeLongerWithinBounds() {
+        #expect(OrbPlacement.fallDuration(height: 0) == 0.18)
+        #expect(OrbPlacement.fallDuration(height: 400) > OrbPlacement.fallDuration(height: 100))
+        #expect(OrbPlacement.fallDuration(height: 10_000) == 0.75)
+    }
+}
