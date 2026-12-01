@@ -116,8 +116,10 @@ final class AssistantModel {
         ask(question)
     }
 
-    func ask(_ question: String, allowing tiers: Set<AgentTier> = [.onDevice]) {
+    /// - Parameter tiers: which models may answer. Defaults to the Cloud toggle's choice.
+    func ask(_ question: String, allowing tiers: Set<AgentTier>? = nil) {
         guard !isBusy, let engine else { return }
+        let tiers = tiers ?? askTiers
         if voice.isListening { voice.stop() }
 
         let history = turns.map(\.question)
@@ -151,6 +153,42 @@ final class AssistantModel {
 
     var isCloudReady: Bool {
         AgentModelRouter().cloud?.isAvailable == true
+    }
+
+    // MARK: Cloud toggle
+
+    /// Ask every question with the cloud model (the cloud button in the text field). Remembered.
+    var usesCloud = UserDefaults.standard.bool(forKey: AssistantModel.usesCloudKey) {
+        didSet { UserDefaults.standard.set(usesCloud, forKey: Self.usesCloudKey) }
+    }
+    /// A short note under the text field, e.g. when Cloud Intelligence isn't set up yet.
+    private(set) var cloudNotice: String?
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
+    static let usesCloudKey = "assistant.usesCloud"
+
+    /// Which models answer a typed or suggested question.
+    var askTiers: Set<AgentTier> {
+        usesCloud && isCloudReady ? [.cloud] : [.onDevice]
+    }
+
+    /// The cloud button. Only turns on once Cloud Intelligence is set up in Settings.
+    func toggleCloud() {
+        if !usesCloud && !isCloudReady {
+            showCloudNotice("Set up Cloud Intelligence in Settings first: turn it on, add a Gemini key and share a course.")
+            return
+        }
+        usesCloud.toggle()
+        showCloudNotice(usesCloud ? "Questions now go to Gemini." : "Questions stay on this device.")
+    }
+
+    private func showCloudNotice(_ text: String) {
+        noticeTask?.cancel()
+        withAnimation(.easeOut(duration: 0.2)) { cloudNotice = text }
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.3)) { self?.cloudNotice = nil }
+        }
     }
 
     /// What the thinking row says: the latest tool the run called, else the intent's label.

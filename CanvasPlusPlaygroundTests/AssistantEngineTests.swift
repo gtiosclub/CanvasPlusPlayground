@@ -343,3 +343,23 @@ struct OrbPlacementTests {
         #expect(OrbPlacement.fallDuration(height: 10_000) == 0.75)
     }
 }
+
+// MARK: - Cloud toggle
+
+@MainActor
+struct AssistantCloudToggleTests {
+    @Test func staysOffUntilCloudIsSetUp() {
+        let saved = UserDefaults.standard.object(forKey: AssistantModel.usesCloudKey)
+        defer { UserDefaults.standard.set(saved, forKey: AssistantModel.usesCloudKey) }
+        UserDefaults.standard.set(false, forKey: AssistantModel.usesCloudKey)
+
+        let model = AssistantModel()
+        guard !model.isCloudReady else { return } // Only meaningful without a key on this machine.
+
+        model.toggleCloud()
+
+        #expect(model.usesCloud == false)
+        #expect(model.cloudNotice?.contains("Settings") == true)
+        #expect(model.askTiers == [.onDevice])
+    }
+}

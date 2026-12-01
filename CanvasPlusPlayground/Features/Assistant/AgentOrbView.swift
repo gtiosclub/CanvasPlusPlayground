@@ -501,10 +501,22 @@ struct AssistantInputBar: View {
                     .onTapGesture { model.voice.dismissError() }
             }
 
+            if let notice = model.cloudNotice {
+                Label(notice, systemImage: "cloud")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(.regularMaterial, in: .rect(cornerRadius: 12, style: .continuous))
+                    .shadow(color: .black.opacity(0.08), radius: 8, y: 2)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+
             HStack(spacing: 8) {
                 MicButton(voice: model.voice)
+                CloudButton(model: model)
 
-                TextField(model.voice.isListening ? "Listening…" : "Type your message…", text: model.voice.isListening ? .constant(model.voice.transcript) : $model.draft, axis: .vertical)
+                TextField(model.voice.isListening ? "Listening…" : model.usesCloud && model.isCloudReady ? "Ask Gemini…" : "Type your message…", text: model.voice.isListening ? .constant(model.voice.transcript) : $model.draft, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1...3)
                     .focused(isFocused)
@@ -563,6 +575,36 @@ private struct MicButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(voice.isListening ? "Stop dictation" : "Dictate")
+    }
+}
+
+/// Sends questions to Gemini instead of the on-device model while on.
+@available(iOS 26.0, macOS 26.0, *)
+private struct CloudButton: View {
+    @Bindable var model: AssistantModel
+
+    private var isOn: Bool { model.usesCloud && model.isCloudReady }
+
+    var body: some View {
+        Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { model.toggleCloud() }
+        } label: {
+            Image(systemName: isOn ? "cloud.fill" : "cloud")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.blue))
+                .frame(width: 28, height: 28)
+                .background {
+                    Circle().fill(isOn ? AnyShapeStyle(.intelligenceGradient()) : AnyShapeStyle(Color.secondary.opacity(0.15)))
+                }
+                .scaleEffect(isOn ? 1.06 : 1)
+        }
+        .buttonStyle(.plain)
+        #if os(iOS)
+        .sensoryFeedback(.selection, trigger: model.usesCloud)
+        #endif
+        .help(isOn ? "Asking Gemini. Click to keep questions on this device." : "Ask Gemini instead of the on-device model")
+        .accessibilityLabel("Ask with Cloud")
+        .accessibilityValue(isOn ? "On" : "Off")
     }
 }
 
