@@ -12,7 +12,9 @@ struct HomeView: View {
     @Environment(ToDoListManager.self) private var toDoListManager
     @Environment(ProfileManager.self) private var profileManager
     @Environment(CourseManager.self) var courseManager
+    @Environment(RemindersManager.self) private var remindersManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var isLoadingCourses = false
@@ -46,12 +48,18 @@ struct HomeView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .globalAppBackground(courses: [])
+        .overlay(alignment: .bottomTrailing) {
+            if #available(iOS 26.0, macOS 26.0, *) {
+                AssistantHost(navigationModel: navigationModel, courseManager: courseManager, toDoListManager: toDoListManager)
+            }
+        }
         .task {
             if AppEnvironment.isSandbox {
                 await loadCourses()
                 SandboxDataLoader.persistSandboxData()
                 await SpotlightIndexer.shared.indexAllContent()
                 drainPendingSpotlightDeepLink()
+                await runBriefingIfDue()
                 await SemanticIndexer.backfill()
             } else if !StorageKeys.hasCompletedOnboarding {
                 navigationModel.showAuthorizationSheet = true
@@ -61,6 +69,9 @@ struct HomeView: View {
                 await loadCourses()
                 await SpotlightIndexer.shared.indexAllContent()
                 drainPendingSpotlightDeepLink()
+                // Relative reminders follow due dates that moved since they were set.
+                await remindersManager.refreshRelativeReminders(dueDate: RemindersManager.cachedDueDate(in: .shared))
+                await runBriefingIfDue()
                 await SemanticIndexer.backfill()
             }
         }
@@ -104,6 +115,11 @@ struct HomeView: View {
             .keyboardShortcut("k", modifiers: .command)
             .hidden()
         }
+        // Coming back to the app re-checks announcements (at most every few hours).
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, !courseManager.activeCourses.isEmpty else { return }
+            Task { await runBriefingIfDue() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .openSpotlightDeepLink)) { notification in
             guard let identifier = notification.userInfo?[SpotlightDeepLinkUserInfoKey.identifier] as? String else {
                 return
@@ -134,6 +150,15 @@ struct HomeView: View {
         }
 
         isLoadingCourses = false
+    }
+
+    /// Checks recent announcements for dates that disagree with Canvas, at most every few hours.
+    private func runBriefingIfDue() async {
+        guard #available(iOS 26.0, macOS 26.0, *) else { return }
+
+        let dataSource = CanvasCacheAgentDataSource(courseManager: courseManager, toDoListManager: toDoListManager)
+        await BriefingConflictFinder.shared.runIfDue(source: CanvasBriefingSource(dataSource: dataSource))
+        await BriefingFeed.shared.rebuild(courseManager: courseManager, toDoListManager: toDoListManager)
     }
 }
 

@@ -15,6 +15,7 @@ struct SettingsView: View {
     @Environment(ToDoListManager.self) private var toDoListManager
 
     @State private var selectedItem: (any PickableItem)?
+    @State private var showBriefingDates = false
     @State private var selectedCourseForItemPicker: Course?
     @State private var showWidgetShowcase = false
     @State private var showAgentRuns = false
@@ -32,6 +33,18 @@ struct SettingsView: View {
             mainBody
         }
         #if DEBUG
+        .sheet(isPresented: $showBriefingDates) {
+            if #available(iOS 26.0, macOS 26.0, *) {
+                NavigationStack {
+                    BriefingConflictsView()
+                }
+                .environment(courseManager)
+                .environment(toDoListManager)
+                #if os(macOS)
+                .frame(minWidth: 480, minHeight: 560)
+                #endif
+            }
+        }
         .sheet(item: $selectedCourseForItemPicker) {
             CourseItemPicker(course: $0, selectedItem: $selectedItem)
         }
@@ -64,6 +77,7 @@ struct SettingsView: View {
     private var mainBody: some View {
         Form {
             loginSettings
+            remindersSettings
             recentItemsSettings
             if #available(macOS 26.0, iOS 26.0, *) {
                 intelligenceSettings
@@ -93,6 +107,20 @@ struct SettingsView: View {
         }
     }
 
+    private var remindersSettings: some View {
+        Section {
+            NavigationLink {
+                MyRemindersView()
+            } label: {
+                Label("My Reminders", systemImage: "bell.badge")
+            }
+        } header: {
+            Label("Reminders", systemImage: "bell")
+        } footer: {
+            Text("Reminders you set only notify you. They never change anything on Canvas.")
+        }
+    }
+
     @ViewBuilder
     private var recentItemsSettings: some View {
         @Bindable var recentItemsManager = recentItemsManager
@@ -118,10 +146,15 @@ struct SettingsView: View {
     private var intelligenceSettings: some View {
         Section {
             Text(IntelligenceSupport.modelAvailabilityDescription)
+                .foregroundStyle(.secondary)
+            NavigationLink {
+                CloudIntelligenceSettingsView()
+            } label: {
+                LabeledContent("Cloud Intelligence", value: CloudSettings.shared.isReady ? "On" : "Off")
+            }
         } header: {
             Label("Intelligence", systemImage: "wand.and.stars")
         }
-        .foregroundStyle(.secondary)
     }
 
     #if DEBUG
@@ -147,6 +180,11 @@ struct SettingsView: View {
                 }
                 Button("View Item Picker", systemImage: "filemenu.and.selection") {
                     selectedCourseForItemPicker = courseManager.activeCourses.first
+                }
+                if #available(iOS 26.0, macOS 26.0, *) {
+                    Button("Briefing Date Check", systemImage: "calendar.badge.exclamationmark") {
+                        showBriefingDates = true
+                    }
                 }
 
                 #if os(macOS)

@@ -265,7 +265,23 @@ enum SandboxData {
                 message: "Make sure you've updated to Xcode 16 before starting Lab 2 next week.",
                 postedDaysAgo: 1, readState: .unread
             ),
+            // Disagrees with the Project Proposal's due date (3 days out) so the briefing has a conflict to show.
+            makeAnnouncement(
+                id: 104, courseID: courseID2, authorName: "Ivan Li", authorId: 1002,
+                title: "Project Proposal Deadline Moved",
+                message: "Heads up: the Project Proposal is now due \(sandboxDay(daysFromNow: 5)) at 11:59 PM. "
+                    + "Lab 1: Hello SwiftUI is still due on \(sandboxDay(daysFromNow: 5)).",
+                postedDaysAgo: 0.2, readState: .unread
+            ),
         ]
+    }
+
+    /// "Thursday, October 29", for announcement text that has to line up with relative due dates.
+    private static func sandboxDay(daysFromNow: Double) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.dateFormat = "EEEE, MMMM d"
+        return formatter.string(from: Date.now.addingTimeInterval(86400 * daysFromNow))
     }
 
     static func dummyAnnouncements(forCourseID id: String) -> [DiscussionTopic] {
@@ -281,7 +297,8 @@ enum SandboxData {
     private static func makeAssignment(
         id: Int, courseIntID: Int, name: String, groupID: Int,
         dueDaysFromNow: Double, points: Double,
-        submissionTypes: [String] = ["online_upload"]
+        submissionTypes: [String] = ["online_upload"],
+        gradedScore: Double? = nil
     ) -> AssignmentAPI {
         var a = AssignmentAPI(id: id, name: name, groupID: groupID)
         a.due_at = ISO8601DateFormatter().string(from: Date.now.addingTimeInterval(86400 * dueDaysFromNow))
@@ -289,7 +306,26 @@ enum SandboxData {
         a.published = true
         a.course_id = courseIntID
         a.submission_types = submissionTypes
+        if let gradedScore {
+            a.submission = gradedSubmission(assignmentID: id, score: gradedScore, dueDaysFromNow: dueDaysFromNow)
+        }
         return a
+    }
+
+    /// A submitted and graded submission, graded a day after the due date.
+    private static func gradedSubmission(assignmentID: Int, score: Double, dueDaysFromNow: Double) -> SubmissionAPI? {
+        let iso = ISO8601DateFormatter()
+        let json: [String: Any] = [
+            "assignment_id": assignmentID,
+            "user_id": 1,
+            "score": score,
+            "grade": String(score),
+            "workflow_state": "graded",
+            "submitted_at": iso.string(from: Date.now.addingTimeInterval(86400 * (dueDaysFromNow - 0.2))),
+            "graded_at": iso.string(from: Date.now.addingTimeInterval(86400 * (dueDaysFromNow + 1))),
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: json) else { return nil }
+        return try? JSONDecoder().decode(SubmissionAPI.self, from: data)
     }
 
     private static var course1AssignmentGroups: [AssignmentGroup] {
@@ -303,7 +339,7 @@ enum SandboxData {
                 makeAssignment(id: 2, courseIntID: courseIntID, name: "Week 1 Reading Response", groupID: 1, dueDaysFromNow: 1, points: 50),
                 makeAssignment(id: 3, courseIntID: courseIntID, name: "Data Structures Problem Set", groupID: 1, dueDaysFromNow: 14, points: 75),
                 makeAssignment(id: 4, courseIntID: courseIntID, name: "Essay Draft", groupID: 1, dueDaysFromNow: -2, points: 100,
-                               submissionTypes: ["online_text_entry"]),
+                               submissionTypes: ["online_text_entry"], gradedScore: 93),
             ],
             rules: nil
         )
@@ -327,7 +363,7 @@ enum SandboxData {
             group_weight: 20,
             assignments: [
                 makeAssignment(id: 7, courseIntID: courseIntID, name: "Discussion Post Week 1", groupID: 3, dueDaysFromNow: -5, points: 10,
-                               submissionTypes: ["discussion_topic"]),
+                               submissionTypes: ["discussion_topic"], gradedScore: 10),
                 makeAssignment(id: 8, courseIntID: courseIntID, name: "Discussion Post Week 2", groupID: 3, dueDaysFromNow: 2, points: 10,
                                submissionTypes: ["discussion_topic"]),
             ],
@@ -925,7 +961,7 @@ enum SandboxData {
                 makeModuleItem(id: 106, moduleId: 102, position: 2, title: "Lab 2: Navigation & State",
                                type: .assignment, contentId: 102),
             ],
-            state: .unlocked, completed_at: nil, published: true
+            state: .started, completed_at: nil, published: true
         )
 
         let module3 = APIModule(
@@ -1138,6 +1174,98 @@ enum SandboxData {
     // MARK: - To-Do
 
     static let dummyToDoCount = 2
+
+    // MARK: - Today
+
+    private static func makeToDoItem(
+        id: Int,
+        course: Course,
+        courseIntID: Int,
+        name: String,
+        dueHoursFromNow: Double?
+    ) -> ToDoItem {
+        var assignment = makeAssignment(
+            id: id,
+            courseIntID: courseIntID,
+            name: name,
+            groupID: 0,
+            dueDaysFromNow: (dueHoursFromNow ?? 0) / 24,
+            points: 10
+        )
+        if dueHoursFromNow == nil {
+            assignment.due_at = nil
+        }
+
+        let item = ToDoItem(
+            from: ToDoItemAPI(
+                contextType: .course,
+                courseID: courseIntID,
+                groupID: nil,
+                contextName: course.displayName,
+                type: .submitting,
+                ignoreURL: "",
+                ignorePermanentlyURL: "",
+                assignment: assignment,
+                quiz: nil,
+                htmlURL: ""
+            )
+        )
+        item.course = course
+        return item
+    }
+
+    /// To-dos for the Today screen: two overdue, three due in the next 48 hours, and two
+    /// that Today should leave out (due in four days, and no due date at all).
+    static var dummyTodayToDoItems: [ToDoItem] {
+        let course1 = dummyCourse
+        let course2 = dummyCourse2
+
+        return [
+            makeToDoItem(id: 901, course: course1, courseIntID: courseIntID, name: "Lab Report 2", dueHoursFromNow: -26),
+            makeToDoItem(id: 902, course: course2, courseIntID: courseInt2ID, name: "Reading Quiz 4", dueHoursFromNow: -3),
+            makeToDoItem(id: 903, course: course1, courseIntID: courseIntID, name: "Problem Set 5", dueHoursFromNow: 5),
+            makeToDoItem(id: 904, course: course2, courseIntID: courseInt2ID, name: "Lab 4: Persistence", dueHoursFromNow: 20),
+            makeToDoItem(id: 905, course: course1, courseIntID: courseIntID, name: "Discussion Reply", dueHoursFromNow: 40),
+            makeToDoItem(id: 906, course: course2, courseIntID: courseInt2ID, name: "Final App Pitch", dueHoursFromNow: 96),
+            makeToDoItem(id: 907, course: course1, courseIntID: courseIntID, name: "Optional Survey", dueHoursFromNow: nil)
+        ]
+    }
+
+    /// Calendar events happening today.
+    static var dummyTodayCalendarEvents: [(CanvasCalendarEvent, Course)] {
+        let course1 = dummyCourse
+        let course2 = dummyCourse2
+        let calendar = Calendar.current
+
+        func today(hour: Int, minute: Int = 0) -> Date {
+            calendar.date(bySettingHour: hour, minute: minute, second: 0, of: .now) ?? .now
+        }
+
+        return [
+            (
+                CanvasCalendarEvent(
+                    id: "sandbox-event-1",
+                    course: course1,
+                    summary: "Office Hours",
+                    startDate: today(hour: 14),
+                    endDate: today(hour: 15),
+                    location: "Klaus 1116"
+                ),
+                course1
+            ),
+            (
+                CanvasCalendarEvent(
+                    id: "sandbox-event-2",
+                    course: course2,
+                    summary: "Project Check-in",
+                    startDate: today(hour: 16, minute: 30),
+                    endDate: today(hour: 17),
+                    location: "CULC 152"
+                ),
+                course2
+            )
+        ]
+    }
 }
 
 // MARK: - TabAPI Sandbox Extension

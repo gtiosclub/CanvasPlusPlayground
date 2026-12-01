@@ -166,6 +166,10 @@ class WidgetStore {
             return PinnedFilesWidget()
         case TodayWidget.widgetID:
             return TodayWidget()
+        case CrunchWidget.widgetID:
+            return CrunchWidget()
+        case BriefingWidget.widgetID:
+            return BriefingWidget()
         default:
             return nil
         }

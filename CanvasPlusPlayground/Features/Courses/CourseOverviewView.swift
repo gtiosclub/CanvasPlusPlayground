@@ -8,11 +8,23 @@
 import SwiftUI
 
 struct CourseOverviewView: View {
+    @Environment(ProfileManager.self) private var profileManager
+
     let course: Course
 
+    @State private var gradesVM: GradesViewModel
+    @State private var expandedSections: Set<NavigationModel.CoursePage> = []
     @State private var showTodoCreation = false
+    @State private var showEditSections = false
+    @State private var sectionStore: CourseSectionStore
     @State private var meetings: [CanvasCourseScheduleMeeting] = []
     @State private var isWide = false
+
+    init(course: Course) {
+        self.course = course
+        self._sectionStore = State(initialValue: CourseSectionStore(courseID: course.id))
+        self._gradesVM = State(initialValue: GradesViewModel(courseId: course.id))
+    }
 
     // MARK: - Subtitle
 
@@ -43,20 +55,22 @@ struct CourseOverviewView: View {
                     // Mac only: Grade and To-Do move to a side column once there's room for both.
                     HStack(alignment: .top, spacing: 16) {
                         VStack(spacing: 16) {
-                            AnnouncementOverviewView(course: course)
-                            CalendarOverviewView(course: course, meetings: meetings)
+                            sections
                         }
                         VStack(spacing: 16) {
-                            CourseGradeWidget(course: course, isStacked: true)
+                            if showsGradeWidget {
+                                CourseGradeWidget(course: course, isStacked: true)
+                            }
                             CourseToDoWidget(course: course)
                         }
                         .frame(width: 340)
                     }
                 } else {
-                    AnnouncementOverviewView(course: course)
                     CourseToDoWidget(course: course)
-                    CourseGradeWidget(course: course)
-                    CalendarOverviewView(course: course, meetings: meetings)
+                    if showsGradeWidget {
+                        CourseGradeWidget(course: course)
+                    }
+                    sections
                 }
             }
             .padding()
@@ -101,8 +115,66 @@ struct CourseOverviewView: View {
         .handleDeepLinks(for: course.id)
         .customizeCourseMenu(course: course, placement: .toolbar)
         .openInCanvasToolbarButton(.homepage(course.id))
+        .toolbar {
+            Button("Edit Sections…", systemImage: "rectangle.stack") { showEditSections = true }
+        }
+        .sheet(isPresented: $showEditSections) {
+            #if os(macOS)
+            // No NavigationStack on macOS: its toolbar title sits off-centre in a sheet.
+            EditCourseSectionsView(store: sectionStore, course: course)
+                .frame(width: 420, height: 520)
+            #else
+            NavigationStack {
+                EditCourseSectionsView(store: sectionStore, course: course)
+            }
+            #endif
+        }
         .task(id: course.id) {
             meetings = (try? await GTSchedulerParser.shared.getCanvasCourseScheduleMeetings(course: course).meetings) ?? []
+        }
+        .task {
+            await gradesVM.getEnrollments(currentUserID: profileManager.currentUser?.id)
+        }
+    }
+
+    // MARK: - Sections
+
+    private var visibleSections: [NavigationModel.CoursePage] {
+        sectionStore.layout.visiblePages(
+            available: NavigationModel.CoursePage.available(for: course),
+            tabsLoaded: !course.tabs.isEmpty
+        )
+    }
+
+    private var showsGradeWidget: Bool {
+        CoursePreviewSelection.showsGradeCard(pages: visibleSections)
+    }
+
+    /// The student's chosen sections; Announcements and Calendar keep their full Home widgets.
+    @ViewBuilder
+    private var sections: some View {
+        if visibleSections.isEmpty {
+            ContentUnavailableView {
+                Label("No Sections", systemImage: "rectangle.stack")
+                    .lineLimit(2)
+            } actions: {
+                Button("Edit Sections…") { showEditSections = true }
+            }
+        }
+        ForEach(visibleSections, id: \.self) { page in
+            switch page {
+            case .announcements:
+                AnnouncementOverviewView(course: course)
+            case .calendar:
+                CalendarOverviewView(course: course, meetings: meetings)
+            default:
+                CourseSectionRow(
+                    page: page,
+                    course: course,
+                    gradesVM: gradesVM,
+                    expandedSections: $expandedSections
+                )
+            }
         }
     }
 }
