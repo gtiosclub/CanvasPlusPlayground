@@ -199,3 +199,20 @@ struct CrunchPlannerTests {
         #expect(kept.first?.reason == "Start Wednesday.")
     }
 }
+
+@MainActor
+struct CrunchModelRefineTests {
+    private func plan(_ count: Int, source: CrunchPlan.Source) -> CrunchPlan {
+        CrunchPlan(
+            suggestions: (0..<count).map { CrunchSuggestion(item: item("\($0)", due: 3), kind: .warning, reason: "") },
+            source: source
+        )
+    }
+
+    @Test func modelPlanReplacesTheBaselineOnlyWhenItCoversAsMuch() {
+        let baseline = plan(3, source: .baseline)
+        #expect(CrunchModel.shouldUse(plan(3, source: .model), over: baseline, approvals: nil))
+        #expect(CrunchModel.shouldUse(plan(4, source: .model), over: baseline, approvals: nil))
+        #expect(!CrunchModel.shouldUse(plan(1, source: .model), over: baseline, approvals: nil))
+    }
+}

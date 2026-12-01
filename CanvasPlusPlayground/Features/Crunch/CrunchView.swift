@@ -18,25 +18,75 @@ final class CrunchModel {
     private(set) var curve = WorkloadCurve(items: [], from: .now)
     private(set) var plan = CrunchPlan(suggestions: [], source: .baseline)
     private(set) var approvals: ActionApprovalModel?
+    /// The on-device model is working on a better plan in the background.
+    private(set) var isRefining = false
 
+    /// How long the on-device model gets before the plan from due dates is kept.
+    static let refineTimeout: Duration = .seconds(20)
+
+    @ObservationIgnored private var refineTask: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
+
+    /// Shows the workload and the plan worked out from due dates as soon as they're ready, then
+    /// lets the on-device model try to improve the plan in the background.
     func load(courseManager: CourseManager, remindersManager: RemindersManager, toDoListManager: ToDoListManager) async {
-        state = .loading
+        generation += 1
+        let current = generation
+        refineTask?.cancel()
+        isRefining = false
+        // A refresh keeps the current chart on screen until the new one is ready.
+
         let today = Date.now
         let items = await WorkloadLoader(courseManager: courseManager).items(from: today)
+        guard current == generation else { return }
         curve = WorkloadCurve(items: items, from: today)
 
-        // The plan works without a model; the model only gets a chance to do better.
-        plan = CrunchPlanner.baseline(for: curve, today: today)
-        if #available(iOS 26.0, macOS 26.0, *),
-           let modelPlan = await CrunchPlanner.modelPlan(for: curve, provider: AgentModelRouter().provider(), today: today) {
-            plan = modelPlan
-        }
-
-        approvals = ActionApprovalModel(
-            actions: plan.proposedActions(now: today),
-            executor: AppActionExecutor(remindersManager: remindersManager, toDoListManager: toDoListManager)
-        )
+        let executor = AppActionExecutor(remindersManager: remindersManager, toDoListManager: toDoListManager)
+        let baseline = CrunchPlanner.baseline(for: curve, today: today)
+        plan = baseline
+        approvals = ActionApprovalModel(actions: baseline.proposedActions(now: today), executor: executor)
         state = .loaded
+
+        if #available(iOS 26.0, macOS 26.0, *) {
+            refine(curve: curve, baseline: baseline, today: today, executor: executor, generation: current)
+        }
+    }
+
+    @available(iOS 26.0, macOS 26.0, *)
+    private func refine(curve: WorkloadCurve, baseline: CrunchPlan, today: Date, executor: AppActionExecutor, generation current: Int) {
+        let provider = AgentModelRouter().provider()
+        guard provider.tier != .none, provider.isAvailable, !curve.focusDays.isEmpty else { return }
+
+        isRefining = true
+        refineTask = Task { [weak self] in
+            let modelTask = Task { await CrunchPlanner.modelPlan(for: curve, provider: provider, today: today) }
+            let timer = Task {
+                try? await Task.sleep(for: Self.refineTimeout)
+                if !Task.isCancelled { modelTask.cancel() }
+            }
+            let modelPlan = await withTaskCancellationHandler {
+                await modelTask.value
+            } onCancel: {
+                modelTask.cancel()
+            }
+            timer.cancel()
+
+            guard let self, current == self.generation, !Task.isCancelled else { return }
+            self.isRefining = false
+            guard let modelPlan, Self.shouldUse(modelPlan, over: baseline, approvals: self.approvals) else { return }
+
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+                self.plan = modelPlan
+                self.approvals = ActionApprovalModel(actions: modelPlan.proposedActions(now: today), executor: executor)
+            }
+        }
+    }
+
+    /// The model's plan replaces the one from due dates only if it covers at least as much and
+    /// the student hasn't already approved or dismissed anything.
+    static func shouldUse(_ modelPlan: CrunchPlan, over baseline: CrunchPlan, approvals: ActionApprovalModel?) -> Bool {
+        let untouched = approvals?.items.allSatisfy { $0.status == .pending } ?? true
+        return untouched && modelPlan.suggestions.count >= baseline.suggestions.count
     }
 }
 
@@ -81,9 +131,16 @@ struct CrunchView: View {
                 } header: {
                     Text(model.curve.hasCrunch ? "Plan for Crunch Days" : "Plan for Your Busiest Days")
                 } footer: {
-                    Text(model.plan.source == .model
-                         ? "Suggested on this device from the dates above."
-                         : "Worked out from due dates and grade weights.")
+                    if model.isRefining {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.mini)
+                            Text("Worked out from due dates and grade weights. Refining on this device…")
+                        }
+                    } else {
+                        Text(model.plan.source == .model
+                             ? "Suggested on this device from the dates above."
+                             : "Worked out from due dates and grade weights.")
+                    }
                 }
             }
 
